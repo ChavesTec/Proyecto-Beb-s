@@ -1,4 +1,4 @@
-"""Reglas puras: cuentas, conexión, rangos, comandos, horarios, MP3 y alimentación."""
+"""Reglas puras: cuentas, conexión, rangos, comandos, horarios y alimentación."""
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -166,17 +166,7 @@ def test_describir_horario_cruza_medianoche():
     assert "cruza medianoche" in texto and "Vie" in texto
 
 
-# MP3 y alimentación ---------------------------------------------------------
-def test_mp3_formato_y_tamano():
-    dominio.validar_mp3("nana.mp3", 1000, b"ID3\x03")
-    with pytest.raises(ErrorValidacion, match="mp3"):
-        dominio.validar_mp3("nana.wav", 1000)
-    with pytest.raises(ErrorValidacion, match="5 MB"):
-        dominio.validar_mp3("grande.mp3", 5 * 1024 * 1024 + 1)
-    with pytest.raises(ErrorValidacion):
-        dominio.validar_mp3("falso.mp3", 1000, b"RIFF")
-
-
+# Alimentación ---------------------------------------------------------
 @pytest.mark.parametrize("valor", ["", "  ", "-1", "abc"])
 def test_cantidad_ml_rechaza_vacio_y_negativo(valor):
     with pytest.raises(ErrorValidacion):

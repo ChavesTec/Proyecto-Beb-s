@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time
 from typing import Any, Iterable
 
-from app.config.valores import MAX_MP3_BYTES, NOMBRES_COMANDO, SEGUNDOS_FUERA_DE_LINEA
+from app.config.valores import NOMBRES_COMANDO, SEGUNDOS_FUERA_DE_LINEA
 from app.config.zona import ahora_utc, parsear_fecha_iso
 from app.errores import ErrorValidacion
 
@@ -232,20 +232,6 @@ def describir_horario(h: dict) -> str:
     return texto
 
 
-# ----------------------------------------------------------------------- audio
-def validar_mp3(nombre_archivo: str, tamano: int, cabecera: bytes = b"") -> None:
-    """CA-13.3: solo MP3 de hasta 5 MB."""
-    if not nombre_archivo.lower().endswith(".mp3"):
-        raise ErrorValidacion("Formato no admitido: solo se aceptan archivos .mp3.")
-    if tamano <= 0:
-        raise ErrorValidacion("El archivo está vacío.")
-    if tamano > MAX_MP3_BYTES:
-        raise ErrorValidacion(f"El MP3 pesa {tamano / 1048576:.1f} MB; el máximo es 5 MB.")
-    if cabecera and not (cabecera.startswith(b"ID3") or (len(cabecera) > 1 and cabecera[0] == 0xFF
-                                                          and (cabecera[1] & 0xE0) == 0xE0)):
-        raise ErrorValidacion("El archivo no parece un MP3 válido.")
-
-
 # ---------------------------------------------------------------- alimentación
 def validar_cantidad_ml(texto: Any) -> float:
     """CA-35.2: rechaza vacío o negativo."""
@@ -283,6 +269,7 @@ _CLAVES_LECTURA = {
     "peso": ("Peso", "g"),
     "peso_g": ("Peso", "g"),
     "movimiento": ("Movimiento", ""),
+    "distancia_cm": ("Distancia", "cm"),
     "luz_intensidad": ("Luz nocturna", "%"),
     "puerta": ("Puerta", ""),
     "presencia": ("Presencia", ""),

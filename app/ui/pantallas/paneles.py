@@ -7,11 +7,10 @@ no presente en el repositorio se indica en pantalla en lugar de simularlo.
 from __future__ import annotations
 
 import tkinter as tk
-from pathlib import Path
-from tkinter import filedialog, ttk
+from tkinter import ttk
 
-from app.config.valores import (PREDETERMINADOS, SECUENCIAS_MOVIL, VELOCIDADES_MOVIL, nombre_secuencia,
-                                nombre_velocidad)
+from app.config.valores import (PATRONES_SONIDO, PREDETERMINADOS, SECUENCIAS_MOVIL, VELOCIDADES_MOVIL,
+                                nombre_secuencia, nombre_velocidad)
 from app.config.zona import formato_local, hace_cuanto
 from app.errores import ErrorValidacion
 from app.services import dominio
@@ -109,29 +108,31 @@ class PanelCuna(PanelTipo):
                                        "Sin ninguna ventana activa, no se registra movimiento.")
         self.horarios.pack(fill="x", pady=(0, 12))
 
-        audio = self.caja("Audios de la cuna (HU-13)")
-        self.tabla_audios = Tabla(audio, [("nombre", "Nombre", 300), ("tamano", "Tamaño", 90), ("fecha", "Subido", 140)], alto=4)
-        self.tabla_audios.grid(row=0, column=0, columnspan=5, sticky="we")
-        audio.columnconfigure(0, weight=1)
-        self.btn_subir = self.boton(audio, "Subir MP3…", self._subir, row=1, column=0, sticky="w", pady=(8, 0))
-        self.btn_reproducir = self.boton(audio, "▶ Reproducir en la cuna", self._reproducir, "Primario.TButton",
-                                         row=1, column=1, pady=(8, 0), padx=6)
-        self.btn_detener = self.boton(audio, "■ Detener", lambda: self.pantalla.enviar_comando("audio_detener"),
-                                      row=1, column=2, pady=(8, 0))
-        self.btn_borrar = self.boton(audio, "Borrar audio", self._borrar_audio, row=1, column=3, pady=(8, 0), padx=6)
-        ttk.Label(audio, text="Solo MP3 de hasta 5 MB. Los audios son de su cuenta y la cuna los descarga con URL firmada.",
-                  style="TarjetaSuave.TLabel").grid(row=2, column=0, columnspan=5, sticky="w", pady=(6, 0))
-        self._audios: list[dict] = []
+        sonido = self.caja("Sonidos de la cuna (HU-13)")
+        ttk.Label(sonido, text="Patrón", style="Tarjeta.TLabel").grid(row=0, column=0, sticky="w", padx=(0, 6))
+        self._numeros_patron = list(PATRONES_SONIDO)
+        self.patron = ttk.Combobox(sonido, state="readonly", width=22, values=list(PATRONES_SONIDO.values()))
+        self.patron.current(0)
+        self.patron.grid(row=0, column=1, sticky="w")
+        self._controles.append(self.patron)
+        self.btn_reproducir = self.boton(sonido, "▶ Reproducir en la cuna", self._reproducir, "Primario.TButton",
+                                         row=0, column=2, padx=8)
+        self.btn_detener = self.boton(sonido, "■ Detener",
+                                      lambda: self.pantalla.enviar_comando("audio_detener", None, self.btn_detener),
+                                      row=0, column=3)
+        ttk.Label(sonido, text="El buzzer de la cuna repite el patrón hasta que pulse «Detener» o se cumpla el tiempo "
+                               "máximo de la cuna (60 s por defecto). Una alerta lo interrumpe unos segundos.",
+                  style="TarjetaSuave.TLabel", wraplength=760, justify="left").grid(
+            row=1, column=0, columnspan=4, sticky="w", pady=(6, 0))
 
         voz = self.caja("Hablar al bebé (HU-12)")
-        ttk.Label(voz, text="No disponible en esta versión: el repositorio no contiene el firmware de la cuna ni el canal "
-                            "de audio en vivo (Realtime Broadcast) que la arquitectura prevé. No se muestra un botón "
-                            "«Hablar» que no transmita voz. La transmisión desde la cuna hacia la app está fuera del alcance.",
+        ttk.Label(voz, text="No disponible en esta versión: la cuna tiene un buzzer, que solo reproduce tonos, y no hay "
+                            "un canal de audio en vivo (Realtime Broadcast). No se muestra un botón «Hablar» que no "
+                            "transmita voz. La transmisión desde la cuna hacia la app está fuera del alcance.",
                   style="TarjetaSuave.TLabel", wraplength=760, justify="left").pack(anchor="w")
 
     def cargar(self):
         self.horarios.cargar()
-        self._cargar_audios()
 
     def pintar(self, d, config, puede):
         super().pintar(d, config, puede)
@@ -165,54 +166,9 @@ class PanelCuna(PanelTipo):
         self.guardar({"luz_intensidad": max(0, min(100, nivel))}, self.btn_luz,
                      "Luz apagada." if nivel == 0 else f"Luz nocturna al {nivel} %.")
 
-    def _cargar_audios(self):
-        def ok(filas):
-            self._audios = filas
-            self.tabla_audios.llenar([(a["id"], (a["nombre"], f"{a['tamano_bytes'] / 1048576:.2f} MB",
-                                                 formato_local(a["creado_en"])), ()) for a in filas]
-                                     or [("vacio", ("No hay audios subidos.", "", ""), ())])
-        self.pantalla.tarea(self.servicios.cuenta.audios, ok, al_fallar=lambda e: None)
-
-    def _subir(self):
-        ruta = filedialog.askopenfilename(parent=self, title="Elegir MP3",
-                                          filetypes=[("Audio MP3", "*.mp3"), ("Todos los archivos", "*.*")])
-        if not ruta:
-            return
-        archivo = Path(ruta)
-        try:
-            tamano = archivo.stat().st_size
-            with archivo.open("rb") as f:
-                cabecera = f.read(4)
-            dominio.validar_mp3(archivo.name, tamano, cabecera)
-        except ErrorValidacion as e:
-            self.pantalla.mostrar_error(e)
-            return
-        except OSError:
-            self.pantalla.mostrar_error(ErrorValidacion("No se pudo leer el archivo."))
-            return
-        contenido = archivo.read_bytes()
-        self.pantalla.tarea(lambda: self.servicios.cuenta.subir_audio(archivo.stem, archivo.name, contenido),
-                            lambda _: self._cargar_audios(), boton=self.btn_subir, exito=f"«{archivo.stem}» agregado a la lista.")
-
-    def _audio_sel(self) -> dict | None:
-        iid = self.tabla_audios.seleccion()
-        a = next((a for a in self._audios if a["id"] == iid), None)
-        if not a:
-            self.pantalla.mostrar_error(ErrorValidacion("Seleccione un audio de la lista."))
-        return a
-
     def _reproducir(self):
-        a = self._audio_sel()
-        if a:
-            # Parámetros propuestos para el firmware (no hay firmware en el repo para confirmarlos).
-            self.pantalla.enviar_comando("audio_reproducir", {"audio_id": a["id"], "archivo_path": a["archivo_path"],
-                                                              "nombre": a["nombre"]}, self.btn_reproducir)
-
-    def _borrar_audio(self):
-        a = self._audio_sel()
-        if a and self.pantalla.confirmar("Borrar audio", f"¿Borrar «{a['nombre']}»?"):
-            self.pantalla.tarea(lambda: self.servicios.cuenta.borrar_audio(a), lambda _: self._cargar_audios(),
-                                exito="Audio borrado.")
+        numero = self._numeros_patron[self.patron.current()]
+        self.pantalla.enviar_comando("audio_reproducir", {"patron": numero}, self.btn_reproducir)
 
 
 # =========================================================== colchón (EP04)

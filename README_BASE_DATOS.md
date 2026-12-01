@@ -81,7 +81,7 @@ erDiagram
 | `capturas` | Fotos vinculadas a su evento | HU-26, HU-28 |
 | `tomas` | Inicio, fin, duración y mililitros | HU-34, HU-35 |
 | `recordatorios` | Por intervalo o a hora fija | HU-36 |
-| `audios` | MP3 de la cuna | HU-13 |
+| `audios` | Sin uso: antes guardaba los MP3 de la cuna. Ahora HU-13 usa patrones (ver «Sonidos de la cuna») | — |
 
 ---
 
@@ -135,6 +135,19 @@ casos que no sean estos.
    el evento `alarma_antirrobo`.
 5. Al recibir el comando `desactivar_siesta`, apaga el buzzer.
 
+### Sonidos de la cuna
+
+La cuna tiene un buzzer, así que reproduce patrones en lugar de MP3 (HU-13):
+
+1. La app inserta el comando `audio_reproducir` con `parametros = {"patron": n}`.
+2. La cuna repite el patrón y marca el comando como `ejecutado`, con el nombre en `resultado`.
+   Si el número no existe, lo marca como `fallido`.
+3. `audio_detener` lo apaga. También se apaga solo al cumplirse el tiempo máximo de la placa.
+
+Los números están en [firmware/cuna](firmware/cuna/README.md) y en `PATRONES_SONIDO`
+(`app/config/valores.py`). No hubo migración: `parametros` ya era `jsonb`. La tabla `audios` y su
+bucket siguen en la base, pero ni la app ni la cuna los usan.
+
 ### Foto de evidencia
 
 1. Subir a `capturas/<dispositivo_id>/<archivo>.png` (o `.jpg`): PNG o JPEG de 150 KB como máximo.
@@ -157,7 +170,7 @@ El trigger crea la captura y la alerta con foto en una sola transacción.
 | Registrar dispositivo | `rpc('registrar_dispositivo', {p_codigo, p_nombre})` |
 | Asignar o reasignar | `update dispositivos set perfil_id` |
 | Luz, móvil, armar seguridad, umbrales, juego | `update configuracion` |
-| Audio, activar siesta, pruebas | `insert` en `comandos` |
+| Sonidos de la cuna, activar siesta, pruebas | `insert` en `comandos` |
 | Desactivar siesta | `rpc('desactivar_siesta', {p_dispositivo})` |
 | Historial y CSV | Vista `v_historial`, orden `ocurrido_en.desc`, de 50 en 50 |
 | Galería | Vista `v_galeria` y URLs firmadas |

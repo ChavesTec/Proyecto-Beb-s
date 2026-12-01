@@ -6,11 +6,12 @@
 #   * select id, codigo from dispositivos            (al arrancar)
 #   * rpc('registrar_senal', {p_dispositivo, p_lectura})   (cada 5 s)
 #   * leer configuracion                             (al arrancar y en sondeo)
+#   * leer horarios activos                         (cuna: ventanas de movimiento)
 #   * leer y marcar comandos pendientes
 #   * subir una foto a Storage e insertar eventos (aparato de seguridad)
-# Lo usan el móvil (firmware/movil), la seguridad (firmware/seguridad) y el
-# biberón (firmware/biberon): se
-# copia a la placa junto a su main.py.
+# Lo usan el móvil (firmware/movil), la seguridad (firmware/seguridad), el
+# biberón (firmware/biberon) y la cuna (firmware/cuna): se copia a la placa
+# junto a su main.py.
 # Usa la clave pública (anon). Nunca la clave service_role.
 # Ningún método imprime tokens ni contraseñas.
 # ============================================================
@@ -228,6 +229,12 @@ class ClienteSupabase:
         filas = self._con_reintento(lambda: self._pedir(
             "GET", "/rest/v1/configuracion?select=" + columnas + "&dispositivo_id=eq." + dispositivo_id))
         return filas[0] if filas else None
+
+    def leer_horarios(self, dispositivo_id, tipo):
+        """Horarios activos: [{"dias": [0..6], "hora_inicio": "20:00:00", "hora_fin": "06:00:00"}]."""
+        return self._con_reintento(lambda: self._pedir(
+            "GET", "/rest/v1/horarios?select=dias,hora_inicio,hora_fin&activo=eq.true"
+                   "&tipo=eq." + tipo + "&dispositivo_id=eq." + dispositivo_id)) or []
 
     def registrar_senal(self, dispositivo_id, lectura):
         self._con_reintento(lambda: self._pedir(

@@ -13,7 +13,6 @@ TAMANO_PAGINA = 50
 
 # Límites de Storage (los aplica también el bucket).
 MAX_FOTO_BYTES = 150 * 1024          # 153600, RNF-05
-MAX_MP3_BYTES = 5 * 1024 * 1024      # 5242880, CA-13.2
 
 # URLs firmadas de corta duración para el Storage privado.
 SEGUNDOS_URL_FIRMADA = 120
@@ -49,6 +48,12 @@ def nombre_velocidad(numero) -> str:
         return VELOCIDADES_MOVIL.get(int(numero), f"Velocidad {numero}")
     except (TypeError, ValueError):
         return "—"
+
+
+# Patrones del buzzer de la cuna (HU-13). La app manda {"patron": número} en
+# audio_reproducir; son los mismos números y nombres de PATRONES en
+# firmware/cuna/sonidos.py.
+PATRONES_SONIDO = {1: "Ascendente", 2: "Descendente", 3: "Arrullo", 4: "Latido", 5: "Intermitente"}
 
 # Polling de respaldo cuando Realtime no está disponible (segundos).
 SEGUNDOS_POLLING_DEGRADADO = 10
@@ -95,8 +100,8 @@ COMANDOS_POR_TIPO = {
 NOMBRES_COMANDO = {
     "activar_siesta": "Activar modo siesta",
     "desactivar_siesta": "Desactivar modo siesta",
-    "audio_reproducir": "Reproducir audio",
-    "audio_detener": "Detener audio",
+    "audio_reproducir": "Reproducir sonido",
+    "audio_detener": "Detener sonido",
     "probar_luz": "Probar luz",
     "probar_buzzer": "Probar buzzer",
     "tomar_foto": "Tomar foto",

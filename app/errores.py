@@ -67,8 +67,6 @@ MENSAJES_CHECK = {
     "tomas_cantidad_al_finalizar": "Solo se puede registrar la cantidad de una toma finalizada.",
     "recordatorios_datos_por_tipo": "Indique el intervalo (por intervalo) o la hora (a hora fija).",
     "recordatorios_intervalo_min_check": "El intervalo debe ser mayor que 0 minutos.",
-    "audios_solo_mp3": "Solo se admiten archivos MP3.",
-    "audios_tamano_valido": "El MP3 debe pesar como máximo 5 MB.",
     "perfiles_bebe_nombre_check": "El nombre del perfil no puede estar vacío.",
     "dispositivos_perfil_requiere_dueno": "El dispositivo debe estar registrado antes de asignarlo.",
 }
@@ -76,7 +74,6 @@ MENSAJES_CHECK = {
 MENSAJES_UNICOS = {
     "tomas_una_en_curso": "Ya hay una toma en curso para este perfil. Deténgala primero.",
     "snapshots_peso_una_siesta_activa": "El modo siesta ya está activo.",
-    "audios_archivo_path_key": "Ya existe un audio con ese archivo.",
     "eventos_sin_duplicados": "El evento ya estaba registrado.",
 }
 

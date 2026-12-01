@@ -44,9 +44,9 @@ no se desplegaron funciones y no se cambiaron ajustes.
 | HU-08 | Temperatura y humedad | 🟡 | De `ultima_lectura`; si no viene, último evento del historial con su antigüedad |
 | HU-09 | Umbrales con validación mín < máx y `23514` | ✅ validación · 🟡 | Muestra si los valores son los predeterminados o los guardados |
 | HU-10 | Ventana de movimiento | 🟡 | Horarios tipo `movimiento`; aviso de que sin ventana no se registra movimiento |
-| HU-11 | Luz nocturna 0–100 % | 🟡 | `configuracion.luz_intensidad`; la cuna la lee al reiniciar (firmware) |
-| HU-12 | Hablar al bebé | ⛔ / ⏳ | No hay firmware de la cuna ni canal de audio en vivo en el repositorio. No se muestra un botón decorativo |
-| HU-13 | Audios MP3 ≤ 5 MB, reproducir y detener | ✅ validación · 🟡 | Parámetros de `audio_reproducir` propuestos (`audio_id`, `archivo_path`, `nombre`): confirmar con el firmware |
+| HU-11 | Luz nocturna 0–100 % | 🟡 | `configuracion.luz_intensidad`; la cuna la lee al conectarse y cada 2 s (`firmware/cuna`) |
+| HU-12 | Hablar al bebé | ⛔ / ⏳ | La cuna tiene un buzzer, que solo reproduce tonos, y no hay canal de audio en vivo. No se muestra un botón decorativo |
+| HU-13 | Patrones de sonido, reproducir y detener | ✅ pruebas en PC · 🟡 placa | Reemplaza los MP3 del SRS (CA-13.2 y CA-13.3) porque la cuna usa un buzzer. `audio_reproducir` lleva `{"patron": n}`. Falta actualizar el SRS |
 | HU-14 | «Conectado a la cuna» / «Independiente» | 🟡 | Clave `conectado_cuna` de `ultima_lectura`, confirmada por el contrato |
 | HU-15 | Activar siesta con snapshot | 🟡 | Comando `activar_siesta`; si falla se muestra el `resultado` exacto (p. ej. «No se detecta al bebé») |
 | HU-16 | Alarma anti-robo | ⏳ hardware | Suena localmente en el colchón; la app solo la muestra |
@@ -91,6 +91,7 @@ no se desplegaron funciones y no se cambiaron ajustes.
 
 - Aplicar las migraciones en el proyecto oficial y configurar Telegram (pasos en README.md). Requiere autorización.
 - Probar la interfaz a mano contra Supabase local con un controlador real o simulado (las consultas ya se verificaron).
-- Confirmar con los firmwares: claves de `ultima_lectura`, parámetros de `audio_reproducir`, número de secuencias del móvil.
-- HU-12 (voz): firmware de la cuna y canal de audio.
+- Confirmar con los firmwares: claves de `ultima_lectura`, número de secuencias del móvil.
+- HU-12 (voz): hardware de audio para la cuna y canal de audio en vivo.
+- Probar el firmware de la cuna (`firmware/cuna`) en la Pico W.
 - Borrado de fotos de más de 90 días (Edge Function aparte, ya señalado en README_BASE_DATOS.md).

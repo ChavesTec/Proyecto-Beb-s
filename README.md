@@ -104,7 +104,7 @@ app/
 │   └── realtime.py            Realtime en un hilo propio (asyncio) con reconexión
 ├── repositories/              Acceso tipado a tablas, vistas, RPC y Storage
 ├── services/
-│   ├── dominio.py             Reglas puras (conexión, rangos, comandos, horarios, MP3, ml…)
+│   ├── dominio.py             Reglas puras (conexión, rangos, comandos, horarios, ml…)
 │   ├── contexto.py            Fachada de servicios e instantánea de la sesión
 │   └── exportacion.py         CSV del historial
 └── ui/
@@ -153,7 +153,7 @@ Decisiones:
 | Horarios | `horarios` (`movil`, `seguridad`, `movimiento`); los traslapes los rechaza la base |
 | Historial / CSV | `v_historial`, `order ocurrido_en desc`, `range` de 50 |
 | Galería | `v_galeria` + `create_signed_url` (120 s) del bucket privado `capturas` |
-| Audios | Storage `audios/<usuario>/<archivo>.mp3` + tabla `audios` |
+| Sonidos de la cuna | Comando `audio_reproducir` con `{"patron": n}` (`PATRONES_SONIDO`) y `audio_detener` |
 | Alimentación | `tomas` (inicio lo pone la base) y `recordatorios` |
 | Telegram | `usuarios.telegram_chat_id`; `rpc generar_codigo_telegram`, `rpc desvincular_telegram` |
 
@@ -213,7 +213,7 @@ En la app: «Cuenta y Telegram» → «Generar código» → enviar `/start <có
 
 ## Limitaciones conocidas
 
-Ver [IMPLEMENTACION_ESTADO.md](IMPLEMENTACION_ESTADO.md). Las principales: no hay firmware
-en el repositorio (lo que muestra la app depende de lo que los controladores escriban), la
+Ver [IMPLEMENTACION_ESTADO.md](IMPLEMENTACION_ESTADO.md). Las principales: los firmwares de
+`firmware/` no cubren todos los dispositivos (la app muestra lo que cada controlador escriba), la
 voz en vivo (HU-12) no está implementada, y nada se ha verificado todavía contra un
 Supabase real ni contra Telegram desde este entorno.
