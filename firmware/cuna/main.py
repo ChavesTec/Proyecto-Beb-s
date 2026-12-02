@@ -15,7 +15,8 @@
 #   * Inserta temperatura y humedad en eventos cada minuto y al salir del
 #     rango, y movimiento cuando ocurre dentro de una ventana. Las alertas las
 #     crean los triggers.
-#   * Comandos: audio_reproducir {"patron": n}, audio_detener, probar_luz y
+#   * Comandos: audio_reproducir {"patron": n} o {"modo": "hablar"} (tono
+#     continuo hasta audio_detener), audio_detener, probar_luz y
 #     probar_buzzer. Cualquier otro se marca fallido.
 #
 # Núcleos (Pico W):
@@ -36,8 +37,8 @@ try:
 except ImportError:
     gc = None
 
-from cuna import Cola, Cuna, momento_local
-from sonidos import PATRONES, Plazo, Reproductor, ticks_add, ticks_diff, ticks_ms
+from cuna import RELOJ, Cola, Cuna, momento_local, reloj_en_hora
+from sonidos import NOMBRE_HABLAR, PATRONES, Plazo, Reproductor, ticks_add, ticks_diff, ticks_ms
 from supabase_micro import ClienteSupabase, ErrorSupabase
 
 # Núcleo 0 (red)
@@ -63,7 +64,13 @@ PILA_NUCLEO_1 = 8192
 
 def cargar_config():
     with open("config.json") as f:
-        return json.load(f)
+        cfg = json.load(f)
+    # Con los valores de ejemplo, getaddrinfo falla y cada vuelta da «OSError -2».
+    for clave in ("supabase_url", "supabase_anon_key", "wifi_ssid"):
+        valor = cfg.get(clave) or ""
+        if not valor or "<" in valor:
+            raise ValueError("config.json: falta el valor real de %s" % clave)
+    return cfg
 
 
 def liberar_memoria():
@@ -76,16 +83,28 @@ def sincronizar_hora():
         import ntptime
 
         ntptime.settime()   # UTC
+        RELOJ["ntp"] = True
+        print("hora: sincronizada por NTP")
         return True
-    except Exception:
+    except Exception as e:
+        print("hora: NTP falló", e)
         return False
 
 
 def ahora_iso():
-    a = time.gmtime()
-    if a[0] < 2024:          # reloj sin sincronizar: mejor que la base ponga la hora
+    if not reloj_en_hora():  # sin NTP (o con la hora local de Thonny): mejor que la base ponga la hora
         return None
-    return "%04d-%02d-%02dT%02d:%02d:%02dZ" % a[:6]
+    return "%04d-%02d-%02dT%02d:%02d:%02dZ" % time.gmtime()[:6]
+
+
+DIAS = ("dom", "lun", "mar", "mié", "jue", "vie", "sáb")
+
+
+def texto_momento(momento):
+    """Para la consola: la hora con la que se decidió, p. ej. «mié 13:35 hora de CR»."""
+    if momento is None:
+        return "sin hora: decide la base"
+    return "%s %02d:%02d hora de CR" % (DIAS[momento[0]], momento[1] // 60, momento[1] % 60)
 
 
 class Wifi:
@@ -136,6 +155,8 @@ class Agente:
         self.cliente = cliente or ClienteSupabase(cfg["supabase_url"], cfg["supabase_anon_key"],
                                                   cfg["correo_controlador"], cfg["clave_controlador"])
         self.ms_sonido = int(cfg.get("segundos_sonido", 60) * 1000)
+        # Tope de «Hablar» por si la app se cierra con el botón encendido.
+        self.ms_hablar = int(cfg.get("segundos_hablar_max", 300) * 1000)
         self.dispositivo_id = None
         self.cola = Cola()
         self.destello = Plazo()         # probar_luz
@@ -190,7 +211,12 @@ class Agente:
         tipo, ahora = c["tipo"], ticks_ms()
         if tipo == "audio_reproducir":
             parametros = c.get("parametros")
-            numero = parametros.get("patron") if isinstance(parametros, dict) else None
+            if not isinstance(parametros, dict):
+                parametros = {}
+            if parametros.get("modo") == "hablar":
+                self.reproductor.hablar(ahora, self.ms_hablar)
+                return "ejecutado", NOMBRE_HABLAR
+            numero = parametros.get("patron")
             if not self.reproductor.reproducir(numero, ahora, self.ms_sonido):
                 return "fallido", "La cuna no tiene ese patrón de sonido"
             return "ejecutado", PATRONES[numero][0]
@@ -295,11 +321,16 @@ class Control:
         if cambio is None:
             return
         self.cuna.movimiento.empezar(ahora, MS_MOVIMIENTO_RECIENTE)
-        vigilando = self.cuna.vigilando(momento_local())
-        if vigilando is False:
-            print("Movimiento fuera de la ventana de vigilancia")
+        momento = momento_local()
+        vigilando = self.cuna.vigilando(momento)
+        if self.cuna.horarios is None:
+            print("Movimiento ignorado: todavía no se leen las ventanas de la base")
             return
-        print("Movimiento")
+        if vigilando is False:
+            print("Movimiento fuera de la ventana de vigilancia (%s, %d ventana(s) activa(s))"
+                  % (texto_momento(momento), len(self.cuna.horarios)))
+            return
+        print("Movimiento (%s)" % texto_momento(momento))
         if vigilando:
             self.alertar(ahora)
         if not en_pausa:

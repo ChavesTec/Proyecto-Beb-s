@@ -57,6 +57,11 @@ El patrón se repite hasta recibir `audio_detener` o hasta cumplir `segundos_son
 `config.json`). Una alerta lo interrumpe 3 s y después continúa. «Detener» también calla la alerta
 que esté sonando.
 
+**Hablar al bebé:** no es voz en vivo. Al encender el botón «Hablar al bebé», la app manda
+`audio_reproducir` con `{"modo": "hablar"}` y el buzzer da un tono continuo (660 Hz); al apagarlo
+manda `audio_detener`. Si la app se cierra con el botón encendido, el tono se apaga solo a los
+`segundos_hablar_max` (300 por defecto, opcional en `config.json`).
+
 **Para agregar un patrón**, use el mismo número y nombre en `PATRONES` (`sonidos.py`) y en
 `PATRONES_SONIDO` (`app/config/valores.py`). Las pruebas fallan si no coinciden.
 
@@ -103,6 +108,14 @@ mpremote cp firmware/cuna/main.py firmware/cuna/cuna.py firmware/cuna/sonidos.py
 
 4. En la app, la cuna pasa a «En línea». Para probar el movimiento, cree primero una ventana de
    vigilancia que incluya la hora actual y espere unos 30 s.
+
+**La hora.** La cuna solo confía en su reloj después de sincronizarlo por NTP (en consola:
+`hora: sincronizada por NTP`). Thonny pone la hora *local* de la PC al conectarse; antes la cuna la
+tomaba como UTC, le restaba 6 h y veía todo el movimiento fuera de las ventanas. Mientras NTP no
+responda, el movimiento se envía sin hora y la base decide con la suya. La consola muestra la hora
+con la que decidió, p. ej. `Movimiento fuera de la ventana de vigilancia (mié 07:35 hora de CR, 1
+ventana(s) activa(s))`. Si dice `todavía no se leen las ventanas de la base`, la cuna no ha podido
+conectarse a Supabase.
 
 La base de datos no necesita ninguna migración. El código `CUNA-001` debe estar dado de alta
 (`supabase/seed.sql`).

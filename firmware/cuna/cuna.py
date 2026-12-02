@@ -26,9 +26,19 @@ MINUTOS_SEMANA = 7 * 1440
 FALLAS_DHT = 3                        # lecturas fallidas seguidas antes de avisar
 
 
+# El reloj solo se usa después de que NTP lo puso en UTC. Thonny pone la hora
+# LOCAL de la PC al conectarse: con eso el año parece válido, pero la cuna
+# restaría 6 h de más y vería todo fuera de las ventanas.
+RELOJ = {"ntp": False}
+
+
+def reloj_en_hora():
+    return RELOJ["ntp"] and time.gmtime()[0] >= 2024
+
+
 def momento_local():
     """(día, minuto del día) en Costa Rica, con 0 = domingo. None si el reloj no está en hora."""
-    if time.gmtime()[0] < 2024:
+    if not reloj_en_hora():
         return None
     t = time.gmtime(time.time() + SEGUNDOS_UTC_A_LOCAL)
     return (t[6] + 1) % 7, t[3] * 60 + t[4]       # en MicroPython 0 = lunes

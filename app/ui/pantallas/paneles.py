@@ -9,7 +9,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
-from app.config.valores import (PATRONES_SONIDO, PREDETERMINADOS, SECUENCIAS_MOVIL, VELOCIDADES_MOVIL,
+from app.config.valores import (DESCRIPCION_PATRONES, PATRONES_SONIDO, PREDETERMINADOS, SECUENCIAS_MOVIL, VELOCIDADES_MOVIL,
                                 nombre_secuencia, nombre_velocidad)
 from app.config.zona import formato_local, hace_cuanto
 from app.errores import ErrorValidacion
@@ -109,27 +109,37 @@ class PanelCuna(PanelTipo):
         self.horarios.pack(fill="x", pady=(0, 12))
 
         sonido = self.caja("Sonidos de la cuna (HU-13)")
-        ttk.Label(sonido, text="Patrón", style="Tarjeta.TLabel").grid(row=0, column=0, sticky="w", padx=(0, 6))
-        self._numeros_patron = list(PATRONES_SONIDO)
-        self.patron = ttk.Combobox(sonido, state="readonly", width=22, values=list(PATRONES_SONIDO.values()))
-        self.patron.current(0)
-        self.patron.grid(row=0, column=1, sticky="w")
-        self._controles.append(self.patron)
-        self.btn_reproducir = self.boton(sonido, "▶ Reproducir en la cuna", self._reproducir, "Primario.TButton",
-                                         row=0, column=2, padx=8)
-        self.btn_detener = self.boton(sonido, "■ Detener",
-                                      lambda: self.pantalla.enviar_comando("audio_detener", None, self.btn_detener),
-                                      row=0, column=3)
-        ttk.Label(sonido, text="El buzzer de la cuna repite el patrón hasta que pulse «Detener» o se cumpla el tiempo "
+        ttk.Label(sonido, text="Elija uno de los sonidos que trae la cuna:", style="Tarjeta.TLabel").grid(
+            row=0, column=0, columnspan=3, sticky="w", pady=(0, 4))
+        self.var_patron = tk.IntVar(value=next(iter(PATRONES_SONIDO)))
+        for fila, (numero, nombre) in enumerate(PATRONES_SONIDO.items(), start=1):
+            r = ttk.Radiobutton(sonido, text=nombre, value=numero, variable=self.var_patron,
+                                style="Tarjeta.TRadiobutton")
+            r.grid(row=fila, column=0, sticky="w", padx=(0, 12), pady=1)
+            self._controles.append(r)
+            ttk.Label(sonido, text=DESCRIPCION_PATRONES.get(numero, ""), style="TarjetaSuave.TLabel").grid(
+                row=fila, column=1, columnspan=2, sticky="w")
+        botones = ttk.Frame(sonido, style="Tarjeta.TFrame")
+        botones.grid(row=len(PATRONES_SONIDO) + 1, column=0, columnspan=3, sticky="w", pady=(8, 0))
+        self.btn_reproducir = self.boton(botones, "▶ Reproducir en la cuna", self._reproducir, "Primario.TButton")
+        self.btn_reproducir.pack(side="left")
+        self.btn_detener = self.boton(botones, "■ Detener", self._detener)
+        self.btn_detener.pack(side="left", padx=8)
+        ttk.Label(sonido, text="El buzzer de la cuna repite el sonido hasta que pulse «Detener» o se cumpla el tiempo "
                                "máximo de la cuna (60 s por defecto). Una alerta lo interrumpe unos segundos.",
                   style="TarjetaSuave.TLabel", wraplength=760, justify="left").grid(
-            row=1, column=0, columnspan=4, sticky="w", pady=(6, 0))
+            row=len(PATRONES_SONIDO) + 2, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
         voz = self.caja("Hablar al bebé (HU-12)")
-        ttk.Label(voz, text="No disponible en esta versión: la cuna tiene un buzzer, que solo reproduce tonos, y no hay "
-                            "un canal de audio en vivo (Realtime Broadcast). No se muestra un botón «Hablar» que no "
-                            "transmita voz. La transmisión desde la cuna hacia la app está fuera del alcance.",
-                  style="TarjetaSuave.TLabel", wraplength=760, justify="left").pack(anchor="w")
+        self.hablando = False
+        self._id_hablar = None          # comando que encendió «Hablar»
+        self.btn_hablar = self.boton(voz, "", self._alternar_hablar)
+        self.btn_hablar.pack(anchor="w")
+        self._pintar_hablar()
+        ttk.Label(voz, text="Mientras el botón esté encendido, el buzzer de la cuna suena con un tono continuo. "
+                            "No transmite voz. La cuna tarda unos segundos en recibir la orden y, si la app se cierra "
+                            "con el botón encendido, se apaga sola a los 5 minutos.",
+                  style="TarjetaSuave.TLabel", wraplength=760, justify="left").pack(anchor="w", pady=(6, 0))
 
     def cargar(self):
         self.horarios.cargar()
@@ -167,8 +177,38 @@ class PanelCuna(PanelTipo):
                      "Luz apagada." if nivel == 0 else f"Luz nocturna al {nivel} %.")
 
     def _reproducir(self):
-        numero = self._numeros_patron[self.patron.current()]
-        self.pantalla.enviar_comando("audio_reproducir", {"patron": numero}, self.btn_reproducir)
+        numero = self.var_patron.get()
+        self.pantalla.enviar_comando("audio_reproducir", {"patron": numero}, self.btn_reproducir,
+                                     lambda c: self._fijar_hablar(False))   # el patrón reemplaza al tono
+
+    def _detener(self):
+        self.pantalla.enviar_comando("audio_detener", None, self.btn_detener,
+                                     lambda c: self._fijar_hablar(False))
+
+    # «Hablar al bebé»: encendido = audio_reproducir {"modo": "hablar"}; apagado = audio_detener.
+    def _alternar_hablar(self):
+        if self.hablando:
+            self.pantalla.enviar_comando("audio_detener", None, self.btn_hablar,
+                                         lambda c: self._fijar_hablar(False))
+        else:
+            self.pantalla.enviar_comando("audio_reproducir", {"modo": "hablar"}, self.btn_hablar,
+                                         lambda c: self._fijar_hablar(True, c.get("id")))
+
+    def _fijar_hablar(self, encendido: bool, id_comando=None):
+        self.hablando = encendido
+        self._id_hablar = id_comando
+        self._pintar_hablar()
+
+    def _pintar_hablar(self):
+        if self.hablando:
+            self.btn_hablar.configure(text="■ Hablando… (pulse para apagar)", style="Peligro.TButton")
+        else:
+            self.btn_hablar.configure(text="● Hablar al bebé", style="Primario.TButton")
+
+    def al_comando(self, comando: dict):
+        # Si la cuna rechaza el encendido, el botón vuelve a apagado.
+        if self.hablando and comando.get("id") == self._id_hablar and comando.get("estado") == "fallido":
+            self._fijar_hablar(False)
 
 
 # =========================================================== colchón (EP04)

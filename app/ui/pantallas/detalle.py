@@ -246,7 +246,9 @@ class PantallaDetalle(Pantalla):
         self.tarea(lambda: self.servicios.historial.eventos_dispositivo(ident, limite=25), ok, al_fallar=lambda e: None)
 
     # ----------------------------------------------------------------- acciones
-    def enviar_comando(self, tipo: str, parametros: dict | None = None, boton: ttk.Button | None = None):
+    def enviar_comando(self, tipo: str, parametros: dict | None = None, boton: ttk.Button | None = None,
+                       al_enviar=None):
+        """al_enviar(comando) se llama solo si la orden quedó guardada en la base."""
         d = self._dispositivo()
         if not d:
             return
@@ -259,6 +261,8 @@ class PantallaDetalle(Pantalla):
             self._vigilados[c["id"]] = tipo
             self._al_comando(c)
             self.app.notificar(f"Orden «{NOMBRES_COMANDO.get(tipo, tipo)}» enviada; esperando al dispositivo.", "info")
+            if al_enviar:
+                al_enviar(c)
 
         self.tarea(lambda: self.servicios.dispositivos.enviar_comando(d["id"], tipo, parametros), ok, boton=boton)
 

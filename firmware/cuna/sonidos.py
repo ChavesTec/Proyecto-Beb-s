@@ -49,6 +49,13 @@ PATRONES = {
 }
 PATRON_ALERTA = 1    # el patrón «ascendente» del prototipo
 
+# «Hablar al bebé»: mientras el botón de la app está encendido, el buzzer da un
+# tono continuo. No es voz en vivo: la app manda audio_reproducir {"modo": "hablar"}
+# al encenderlo y audio_detener al apagarlo.
+HABLAR = "hablar"
+NOMBRE_HABLAR = "Hablar"
+TONO_HABLAR = 660    # Hz
+
 
 class Plazo:
     """Cuenta regresiva que los dos núcleos pueden usar.
@@ -103,6 +110,12 @@ class Reproductor:
         self.sonido.empezar(ahora, ms)
         return True
 
+    def hablar(self, ahora, ms):
+        """Tono continuo hasta detener(). ms es solo un tope por si la app se cierra encendida."""
+        self.sonido.cancelar()
+        self.numero = HABLAR
+        self.sonido.empezar(ahora, ms)
+
     def alertar(self, ahora, ms):
         self.alerta.empezar(ahora, ms)
 
@@ -111,8 +124,10 @@ class Reproductor:
         self.alerta.cancelar()
 
     def sonando(self, ahora):
-        """Nombre del patrón elegido en la app que está sonando, o None."""
-        return PATRONES[self.numero][0] if self.sonido.activo(ahora) else None
+        """Nombre de lo que pidió la app y está sonando, o None."""
+        if not self.sonido.activo(ahora):
+            return None
+        return NOMBRE_HABLAR if self.numero == HABLAR else PATRONES[self.numero][0]
 
     # ------------------------------------------------------ bucle (núcleo 1)
     def actualizar(self, ahora):
@@ -127,7 +142,10 @@ class Reproductor:
             self.buzzer.silencio()
             self._actual = numero
             self._nota, self._encendido, self._proximo = 0, False, ahora
-        if numero is None or ticks_diff(ahora, self._proximo) < 0:
+            if numero == HABLAR:
+                self.buzzer.tono(TONO_HABLAR)     # una sola vez: sin cortes mientras dure
+                return True
+        if numero is None or numero == HABLAR or ticks_diff(ahora, self._proximo) < 0:
             return False
 
         notas = PATRONES[numero][1]

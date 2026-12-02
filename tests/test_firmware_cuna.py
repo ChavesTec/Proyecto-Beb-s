@@ -156,10 +156,42 @@ def test_la_app_manda_el_numero_del_patron():
 
     enviados = []
     panel = types.SimpleNamespace(
-        _numeros_patron=[1, 2, 3], patron=types.SimpleNamespace(current=lambda: 2), btn_reproducir=None,
-        pantalla=types.SimpleNamespace(enviar_comando=lambda *a: enviados.append(a)))
+        var_patron=types.SimpleNamespace(get=lambda: 3), btn_reproducir=None,
+        pantalla=types.SimpleNamespace(enviar_comando=lambda *a: enviados.append(a[:3])))
     PanelCuna._reproducir(panel)
     assert enviados == [("audio_reproducir", {"patron": 3}, None)]
+
+
+def test_boton_hablar_se_enciende_solo_si_la_orden_se_envia_y_se_apaga():
+    from app.ui.pantallas.paneles import PanelCuna
+
+    enviados, aceptar = [], [True]
+
+    def enviar(tipo, parametros, boton, al_enviar):
+        enviados.append((tipo, parametros))
+        if aceptar[0]:
+            al_enviar({"id": len(enviados)})
+
+    panel = types.SimpleNamespace(hablando=False, _id_hablar=None, btn_hablar=None,
+                                  pantalla=types.SimpleNamespace(enviar_comando=enviar))
+    panel._pintar_hablar = lambda: None
+    panel._fijar_hablar = lambda *a: PanelCuna._fijar_hablar(panel, *a)
+
+    aceptar[0] = False                      # p. ej. canceló el aviso de «sin conexión»
+    PanelCuna._alternar_hablar(panel)
+    assert not panel.hablando
+    aceptar[0] = True
+    PanelCuna._alternar_hablar(panel)
+    assert panel.hablando and panel._id_hablar == 2
+    PanelCuna.al_comando(panel, {"id": 2, "estado": "ejecutado"})
+    assert panel.hablando
+    PanelCuna._alternar_hablar(panel)
+    assert not panel.hablando
+    assert enviados == [("audio_reproducir", {"modo": "hablar"}), ("audio_reproducir", {"modo": "hablar"}),
+                        ("audio_detener", None)]
+    PanelCuna._alternar_hablar(panel)
+    PanelCuna.al_comando(panel, {"id": 4, "estado": "fallido"})   # la cuna lo rechazó
+    assert not panel.hablando
 
 
 # ------------------------------------------------------------------ sonidos
@@ -202,6 +234,30 @@ def test_alerta_interrumpe_y_luego_sigue_el_sonido():
     assert b.suena is None
 
 
+def test_hablar_es_un_tono_continuo_hasta_detener():
+    b = BuzzerFalso()
+    r = Reproductor(b)
+    r.hablar(0, 300_000)
+    for t in range(0, 5000, 5):
+        r.actualizar(t)
+    assert b.notas == [660] and b.suena == 660         # sin cortes ni notas nuevas
+    assert r.sonando(5000) == "Hablar"
+    r.alertar(5000, 3000)
+    r.actualizar(5000)
+    assert b.suena == 2048
+    r.actualizar(8000)
+    assert b.suena == 660                              # tras la alerta sigue el tono
+    r.detener()
+    r.actualizar(8005)
+    assert b.suena is None and r.sonando(8005) is None
+
+
+def test_hablar_se_apaga_solo_si_la_app_no_lo_detiene():
+    r = Reproductor(BuzzerFalso())
+    r.hablar(0, 1000)
+    assert r.sonando(999) == "Hablar" and r.sonando(1000) is None
+
+
 def test_repetir_un_sonido_con_menos_tiempo_lo_acorta():
     r = Reproductor(BuzzerFalso())
     r.reproducir(1, 0, 60_000)
@@ -240,9 +296,29 @@ def test_momento_local_usa_hora_de_costa_rica_y_domingo_cero(monkeypatch):
     utc = calendar.timegm((2026, 12, 6, 3, 30, 0))        # domingo 03:30 UTC = sábado 21:30 local
     monkeypatch.setattr(logica, "time", types.SimpleNamespace(
         time=lambda: utc, gmtime=lambda s=None: reloj_real.gmtime(utc if s is None else s)))
+    monkeypatch.setitem(logica.RELOJ, "ntp", True)
     assert logica.momento_local() == (6, 21 * 60 + 30)
     utc = calendar.timegm((2021, 1, 1, 0, 0, 0))
     assert logica.momento_local() is None                 # reloj sin sincronizar
+
+
+def test_sin_ntp_no_se_confia_en_la_hora_que_puso_thonny(monkeypatch):
+    """Thonny pone la hora LOCAL de la PC: el año es válido, pero no es UTC."""
+    import calendar
+    import time as reloj_real
+
+    local_como_utc = calendar.timegm((2026, 12, 2, 13, 35, 0))   # 13:35 en Costa Rica
+    monkeypatch.setattr(logica, "time", types.SimpleNamespace(
+        time=lambda: local_como_utc,
+        gmtime=lambda s=None: reloj_real.gmtime(local_como_utc if s is None else s)))
+    monkeypatch.setitem(logica.RELOJ, "ntp", False)
+    assert logica.momento_local() is None                 # antes daba 07:35 y todo quedaba fuera
+    assert logica.reloj_en_hora() is False
+
+
+def test_consola_dice_la_hora_con_la_que_decidio():
+    assert firmware.texto_momento((3, 13 * 60 + 35)) == "mié 13:35 hora de CR"
+    assert firmware.texto_momento(None) == "sin hora: decide la base"
 
 
 def test_movimiento_compara_con_la_ultima_distancia_valida():
@@ -450,6 +526,12 @@ def test_comandos_de_sonido():
     cliente.comandos = [{"id": 5, "tipo": "audio_detener", "parametros": {}}]
     a.vuelta(60_000)
     assert cliente.marcas[-1] == (5, "ejecutado", None) and r.sonando(60_000) is None
+    cliente.comandos = [{"id": 6, "tipo": "audio_reproducir", "parametros": {"modo": "hablar"}}]
+    a.vuelta(62_000)
+    assert cliente.marcas[-1] == (6, "ejecutado", "Hablar")
+    # ejecutar_comando toma la hora de ticks_ms(), que la prueba deja en 0
+    assert r.sonando(299_999) == "Hablar"   # tope de 5 min por defecto
+    assert r.sonando(300_000) is None
 
 
 def test_sin_red_se_conserva_y_un_rechazo_no_traba_la_cola():

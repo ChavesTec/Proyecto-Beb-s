@@ -54,6 +54,13 @@ def nombre_velocidad(numero) -> str:
 # audio_reproducir; son los mismos números y nombres de PATRONES en
 # firmware/cuna/sonidos.py.
 PATRONES_SONIDO = {1: "Ascendente", 2: "Descendente", 3: "Arrullo", 4: "Latido", 5: "Intermitente"}
+DESCRIPCION_PATRONES = {
+    1: "Cuatro tonos agudos que suben (el mismo de las alertas)",
+    2: "Cuatro tonos agudos que bajan",
+    3: "Melodía lenta y grave, para dormir",
+    4: "Dos golpes suaves, como un corazón",
+    5: "Un pitido que se enciende y apaga cada medio segundo",
+}
 
 # Polling de respaldo cuando Realtime no está disponible (segundos).
 SEGUNDOS_POLLING_DEGRADADO = 10
